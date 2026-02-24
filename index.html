@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>J.A.R.V.I.S — AI Assistant</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;900&family=Rajdhani:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --cyan: #00d4ff;
+    --cyan-dim: rgba(0,212,255,0.15);
+    --cyan-mid: rgba(0,212,255,0.4);
+    --orange: #ff6b2b;
+    --bg: #020a10;
+    --panel: rgba(0,20,35,0.85);
+    --text: #c8eaf5;
+    --text-dim: rgba(200,234,245,0.45);
+    --glow: 0 0 20px rgba(0,212,255,0.5), 0 0 60px rgba(0,212,255,0.2);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    font-family: 'Rajdhani', sans-serif;
+    color: var(--text);
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── Animated Background ── */
+  .bg-grid {
+    position: fixed; inset: 0; z-index: 0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    animation: gridShift 20s linear infinite;
+  }
+  @keyframes gridShift { to { background-position: 40px 40px; } }
+
+  .bg-radial {
+    position: fixed; inset: 0; z-index: 0;
+    background: radial-gradient(ellipse 80% 50% at 50% 0%, rgba(0,80,140,0.3) 0%, transparent 70%),
+                radial-gradient(ellipse 40% 40% at 10% 90%, rgba(0,212,255,0.08) 0%, transparent 60%),
+                radial-gradient(ellipse 40% 40% at 90% 90%, rgba(255,107,43,0.05) 0%, transparent 60%);
+  }
+
+  /* ── Header ── */
+  header {
+    position: relative; z-index: 10;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 32px;
+    border-bottom: 1px solid rgba(0,212,255,0.2);
+    background: rgba(2,10,16,0.9);
+    backdrop-filter: blur(12px);
+  }
+
+  .logo {
+    font-family: 'Orbitron', monospace;
+    font-weight: 900;
+    font-size: 1.5rem;
+    letter-spacing: 0.3em;
+    color: var(--cyan);
+    text-shadow: var(--glow);
+  }
+
+  .logo span { color: var(--orange); }
+
+  .status-bar {
+    display: flex; gap: 24px; align-items: center;
+  }
+
+  .status-item {
+    font-size: 0.7rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+  }
+
+  .status-item .dot {
+    display: inline-block;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: #00ff88;
+    margin-right: 6px;
+    box-shadow: 0 0 8px #00ff88;
+    animation: pulse 2s ease-in-out infinite;
+  }
+  .status-item .dot.thinking { background: var(--orange); box-shadow: 0 0 8px var(--orange); }
+
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  .header-arc {
+    position: absolute; bottom: -1px; left: 50%; transform: translateX(-50%);
+    width: 200px; height: 8px;
+    background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+    filter: blur(2px);
+  }
+
+  /* ── Main Layout ── */
+  main {
+    position: relative; z-index: 5;
+    flex: 1;
+    display: grid;
+    grid-template-columns: 260px 1fr 220px;
+    gap: 0;
+    overflow: hidden;
+    padding: 20px;
+    gap: 16px;
+  }
+
+  /* ── Side Panels ── */
+  .side-panel {
+    display: flex; flex-direction: column; gap: 12px;
+  }
+
+  .panel-box {
+    background: var(--panel);
+    border: 1px solid rgba(0,212,255,0.18);
+    border-radius: 2px;
+    padding: 14px;
+    position: relative;
+    overflow: hidden;
+  }
+  .panel-box::before {
+    content: '';
+    position: absolute; top: 0; left: 0;
+    width: 3px; height: 100%;
+    background: linear-gradient(180deg, var(--cyan), transparent);
+  }
+
+  .panel-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.25em;
+    color: var(--cyan);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid rgba(0,212,255,0.15);
+  }
+
+  .stat-row {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 8px;
+  }
+  .stat-label { font-size: 0.72rem; color: var(--text-dim); letter-spacing: 0.1em; }
+  .stat-val { font-family: 'Orbitron', monospace; font-size: 0.75rem; color: var(--cyan); }
+
+  .bar-wrap { margin-bottom: 10px; }
+  .bar-label { font-size: 0.68rem; color: var(--text-dim); letter-spacing: 0.08em; margin-bottom: 4px; display: flex; justify-content: space-between; }
+  .bar-track { height: 4px; background: rgba(0,212,255,0.1); border-radius: 2px; overflow: hidden; }
+  .bar-fill { height: 100%; background: linear-gradient(90deg, var(--cyan), #0088cc); border-radius: 2px; transition: width 1s ease; }
+
+  /* Radial viz */
+  .arc-viz { display: flex; justify-content: center; padding: 10px 0; }
+  .arc-viz svg { width: 120px; height: 120px; }
+
+  .quick-cmd {
+    font-size: 0.72rem;
+    padding: 6px 10px;
+    background: rgba(0,212,255,0.05);
+    border: 1px solid rgba(0,212,255,0.15);
+    border-radius: 2px;
+    margin-bottom: 6px;
+    cursor: pointer;
+    color: var(--text);
+    letter-spacing: 0.06em;
+    transition: all 0.2s;
+    width: 100%;
+    text-align: left;
+  }
+  .quick-cmd:hover { background: rgba(0,212,255,0.12); border-color: var(--cyan); color: var(--cyan); }
+
+  /* ── Chat Area ── */
+  .chat-area {
+    display: flex; flex-direction: column;
+    background: var(--panel);
+    border: 1px solid rgba(0,212,255,0.18);
+    border-radius: 2px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .chat-header {
+    padding: 12px 20px;
+    border-bottom: 1px solid rgba(0,212,255,0.15);
+    display: flex; align-items: center; gap: 12px;
+    background: rgba(0,10,20,0.6);
+  }
+
+  .arc-reactor {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    border: 2px solid var(--cyan);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: var(--glow);
+    position: relative;
+    animation: reactorSpin 8s linear infinite;
+  }
+  .arc-reactor::before {
+    content: '';
+    position: absolute; inset: 4px;
+    border-radius: 50%;
+    border: 1px solid rgba(0,212,255,0.4);
+    border-top-color: var(--cyan);
+    animation: reactorSpin 2s linear infinite reverse;
+  }
+  .arc-reactor::after {
+    content: '';
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    background: var(--cyan);
+    box-shadow: 0 0 12px var(--cyan), 0 0 24px var(--cyan);
+  }
+  @keyframes reactorSpin { to { transform: rotate(360deg); } }
+
+  .chat-title-group { flex: 1; }
+  .chat-title { font-family: 'Orbitron', monospace; font-size: 0.85rem; letter-spacing: 0.2em; color: var(--cyan); }
+  .chat-subtitle { font-size: 0.68rem; color: var(--text-dim); letter-spacing: 0.1em; }
+
+  #messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    scroll-behavior: smooth;
+  }
+
+  #messages::-webkit-scrollbar { width: 4px; }
+  #messages::-webkit-scrollbar-track { background: transparent; }
+  #messages::-webkit-scrollbar-thumb { background: rgba(0,212,255,0.3); border-radius: 2px; }
+
+  .msg {
+    display: flex; gap: 12px; align-items: flex-start;
+    animation: msgIn 0.3s ease-out;
+  }
+  @keyframes msgIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+  .msg.user { flex-direction: row-reverse; }
+
+  .avatar {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    border: 1px solid rgba(0,212,255,0.4);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.65rem;
+    font-family: 'Orbitron', monospace;
+    flex-shrink: 0;
+    background: rgba(0,20,35,0.8);
+    color: var(--cyan);
+  }
+  .msg.user .avatar { border-color: rgba(255,107,43,0.5); color: var(--orange); }
+
+  .bubble {
+    max-width: 75%;
+    padding: 10px 14px;
+    border-radius: 2px;
+    font-size: 0.88rem;
+    line-height: 1.6;
+    letter-spacing: 0.03em;
+    position: relative;
+  }
+
+  .msg.bot .bubble {
+    background: rgba(0,30,50,0.7);
+    border: 1px solid rgba(0,212,255,0.2);
+    border-left: 2px solid var(--cyan);
+    color: var(--text);
+  }
+  .msg.user .bubble {
+    background: rgba(255,107,43,0.08);
+    border: 1px solid rgba(255,107,43,0.25);
+    border-right: 2px solid var(--orange);
+    color: var(--text);
+    text-align: right;
+  }
+
+  .msg-meta {
+    font-size: 0.62rem;
+    color: var(--text-dim);
+    letter-spacing: 0.1em;
+    margin-top: 4px;
+  }
+
+  /* Typing indicator */
+  .typing-indicator {
+    display: flex; gap: 5px; padding: 4px 0;
+  }
+  .typing-indicator span {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--cyan);
+    animation: typingDot 1.2s ease-in-out infinite;
+    box-shadow: 0 0 6px var(--cyan);
+  }
+  .typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+  .typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes typingDot { 0%,80%,100%{transform:scale(0.6);opacity:0.4} 40%{transform:scale(1);opacity:1} }
+
+  /* ── Input Bar ── */
+  .input-bar {
+    padding: 14px 16px;
+    border-top: 1px solid rgba(0,212,255,0.15);
+    background: rgba(0,10,20,0.7);
+    display: flex; gap: 10px; align-items: center;
+  }
+
+  .input-prefix {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.75rem;
+    color: var(--cyan);
+    letter-spacing: 0.1em;
+    white-space: nowrap;
+    opacity: 0.7;
+  }
+
+  #userInput {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 0.92rem;
+    letter-spacing: 0.06em;
+    caret-color: var(--cyan);
+  }
+  #userInput::placeholder { color: rgba(200,234,245,0.25); }
+
+  .send-btn {
+    width: 38px; height: 38px;
+    background: rgba(0,212,255,0.1);
+    border: 1px solid rgba(0,212,255,0.35);
+    border-radius: 2px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s;
+    color: var(--cyan);
+  }
+  .send-btn:hover { background: rgba(0,212,255,0.2); box-shadow: var(--glow); }
+  .send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .send-btn svg { width: 16px; height: 16px; }
+
+  /* ── Corner decorations ── */
+  .corner {
+    position: absolute;
+    width: 12px; height: 12px;
+    border-color: var(--cyan);
+    border-style: solid;
+    opacity: 0.6;
+  }
+  .corner-tl { top: 0; left: 0; border-width: 1px 0 0 1px; }
+  .corner-tr { top: 0; right: 0; border-width: 1px 1px 0 0; }
+  .corner-bl { bottom: 0; left: 0; border-width: 0 0 1px 1px; }
+  .corner-br { bottom: 0; right: 0; border-width: 0 1px 1px 0; }
+
+  /* ── Scan line effect ── */
+  .scanline {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, rgba(0,212,255,0.3), transparent);
+    animation: scan 5s linear infinite;
+    z-index: 100;
+    pointer-events: none;
+  }
+  @keyframes scan { 0%{top:-2px} 100%{top:100vh} }
+
+  /* ── Waveform ── */
+  .waveform {
+    display: flex; align-items: center; gap: 2px; height: 20px;
+  }
+  .wave-bar {
+    width: 3px;
+    background: var(--cyan);
+    border-radius: 1px;
+    animation: wave 0.8s ease-in-out infinite alternate;
+    opacity: 0.6;
+  }
+  .wave-bar:nth-child(1) { height: 4px; animation-delay: 0s; }
+  .wave-bar:nth-child(2) { height: 12px; animation-delay: 0.1s; }
+  .wave-bar:nth-child(3) { height: 18px; animation-delay: 0.2s; }
+  .wave-bar:nth-child(4) { height: 10px; animation-delay: 0.3s; }
+  .wave-bar:nth-child(5) { height: 16px; animation-delay: 0.4s; }
+  .wave-bar:nth-child(6) { height: 6px; animation-delay: 0.5s; }
+  .wave-bar:nth-child(7) { height: 14px; animation-delay: 0.6s; }
+  @keyframes wave { to { height: 4px; opacity: 0.3; } }
+  .wave-bar.active { background: var(--orange); box-shadow: 0 0 8px var(--orange); }
+
+  /* ── Right panel stats ── */
+  .metric-hex {
+    display: flex; align-items: center; gap: 8px;
+    margin-bottom: 10px;
+    padding: 8px;
+    background: rgba(0,212,255,0.03);
+    border: 1px solid rgba(0,212,255,0.08);
+    border-radius: 2px;
+  }
+  .metric-icon { font-size: 1.1rem; width: 24px; text-align: center; }
+  .metric-body { flex: 1; }
+  .metric-name { font-size: 0.65rem; color: var(--text-dim); letter-spacing: 0.1em; text-transform: uppercase; }
+  .metric-value { font-family: 'Orbitron', monospace; font-size: 0.8rem; color: var(--cyan); }
+
+  /* ── Voice Button ── */
+  .mic-btn {
+    width: 38px; height: 38px;
+    background: rgba(0,212,255,0.05);
+    border: 1px solid rgba(0,212,255,0.25);
+    border-radius: 2px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s;
+    color: var(--text-dim);
+    position: relative;
+    flex-shrink: 0;
+  }
+  .mic-btn:hover { background: rgba(0,212,255,0.1); color: var(--cyan); border-color: var(--cyan); }
+  .mic-btn svg { width: 16px; height: 16px; transition: all 0.2s; }
+
+  .mic-btn.listening {
+    background: rgba(255,30,60,0.15);
+    border-color: #ff1e3c;
+    color: #ff1e3c;
+    box-shadow: 0 0 16px rgba(255,30,60,0.4), 0 0 40px rgba(255,30,60,0.15);
+    animation: micPulse 1s ease-in-out infinite;
+  }
+  @keyframes micPulse {
+    0%,100% { box-shadow: 0 0 16px rgba(255,30,60,0.4), 0 0 40px rgba(255,30,60,0.15); }
+    50%      { box-shadow: 0 0 28px rgba(255,30,60,0.8), 0 0 60px rgba(255,30,60,0.3); }
+  }
+
+  .mic-btn.listening::before {
+    content: '';
+    position: absolute; inset: -5px;
+    border-radius: 4px;
+    border: 1px solid rgba(255,30,60,0.5);
+    animation: micRing 1s ease-in-out infinite;
+  }
+  @keyframes micRing { 0%,100%{transform:scale(1);opacity:0.6} 50%{transform:scale(1.15);opacity:0} }
+
+  /* TTS toggle */
+  .tts-btn {
+    width: 38px; height: 38px;
+    background: rgba(0,212,255,0.05);
+    border: 1px solid rgba(0,212,255,0.2);
+    border-radius: 2px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s;
+    color: var(--text-dim);
+    flex-shrink: 0;
+  }
+  .tts-btn svg { width: 16px; height: 16px; }
+  .tts-btn.active {
+    background: rgba(0,212,255,0.12);
+    border-color: var(--cyan);
+    color: var(--cyan);
+    box-shadow: 0 0 10px rgba(0,212,255,0.3);
+  }
+  .tts-btn:hover { background: rgba(0,212,255,0.1); color: var(--cyan); }
+
+  /* Voice transcript overlay */
+  #voiceTranscript {
+    position: absolute;
+    bottom: 70px; left: 50%; transform: translateX(-50%);
+    background: rgba(0,10,20,0.92);
+    border: 1px solid rgba(255,30,60,0.5);
+    border-radius: 4px;
+    padding: 10px 18px;
+    font-family: 'Orbitron', monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.15em;
+    color: #ff6688;
+    white-space: nowrap;
+    display: none;
+    z-index: 20;
+    text-transform: uppercase;
+    box-shadow: 0 0 20px rgba(255,30,60,0.2);
+  }
+  #voiceTranscript.show { display: block; animation: fadeSlideUp 0.2s ease; }
+  @keyframes fadeSlideUp { from{opacity:0;transform:translateX(-50%) translateY(6px)} to{opacity:1;transform:translateX(-50%) translateY(0)} }
+
+  /* Speaking indicator in avatar */
+  .msg.bot.speaking .avatar {
+    box-shadow: 0 0 12px var(--cyan), 0 0 24px rgba(0,212,255,0.3);
+    border-color: var(--cyan);
+    animation: speakingGlow 0.6s ease-in-out infinite alternate;
+  }
+  @keyframes speakingGlow {
+    from { box-shadow: 0 0 6px var(--cyan); }
+    to   { box-shadow: 0 0 18px var(--cyan), 0 0 35px rgba(0,212,255,0.4); }
+  }
+
+  /* Voice status in right panel */
+  .voice-status {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 10px;
+    background: rgba(0,212,255,0.04);
+    border: 1px solid rgba(0,212,255,0.12);
+    border-radius: 2px;
+    margin-bottom: 8px;
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    color: var(--text-dim);
+  }
+  .voice-status .vdot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: rgba(0,212,255,0.3);
+    flex-shrink: 0;
+  }
+  .voice-status.on .vdot   { background: #00ff88; box-shadow: 0 0 6px #00ff88; }
+  .voice-status.rec .vdot  { background: #ff1e3c; box-shadow: 0 0 6px #ff1e3c; animation: pulse 0.7s ease-in-out infinite; }
+  .voice-status.speak .vdot{ background: var(--cyan); box-shadow: 0 0 6px var(--cyan); animation: pulse 0.5s ease-in-out infinite; }
+
+  /* responsive */
+  @media(max-width: 900px) {
+    main { grid-template-columns: 1fr; }
+    .side-panel { display: none; }
+  }
+
+  /* Welcome message code formatting */
+  .bubble code {
+    background: rgba(0,212,255,0.1);
+    padding: 1px 5px;
+    border-radius: 2px;
+    font-family: monospace;
+    font-size: 0.85em;
+    color: var(--cyan);
+  }
+  .bubble strong { color: #e0f4ff; }
+</style>
+</head>
+<body>
+
+<div class="scanline"></div>
+<div class="bg-grid"></div>
+<div class="bg-radial"></div>
+
+<!-- Header -->
+<header>
+  <div class="logo">J<span>.</span>A<span>.</span>R<span>.</span>V<span>.</span>I<span>.</span>S</div>
+  <div class="status-bar">
+    <div class="status-item"><span class="dot" id="statusDot"></span><span id="statusText">ONLINE</span></div>
+    <div class="status-item">NEURAL CORE v3.1</div>
+    <div class="status-item" id="timeDisplay"></div>
+  </div>
+  <div class="header-arc"></div>
+</header>
+
+<!-- Main -->
+<main>
+
+  <!-- Left Panel -->
+  <div class="side-panel">
+    <div class="panel-box">
+      <div class="panel-title">⬡ System Status</div>
+      <div class="stat-row"><span class="stat-label">Neural Core</span><span class="stat-val">ACTIVE</span></div>
+      <div class="stat-row"><span class="stat-label">Uptime</span><span class="stat-val" id="uptime">00:00:00</span></div>
+      <div class="stat-row"><span class="stat-label">Messages</span><span class="stat-val" id="msgCount">0</span></div>
+      <div class="bar-wrap" style="margin-top:10px">
+        <div class="bar-label"><span>Memory</span><span>72%</span></div>
+        <div class="bar-track"><div class="bar-fill" style="width:72%"></div></div>
+      </div>
+      <div class="bar-wrap">
+        <div class="bar-label"><span>CPU</span><span id="cpuVal">--</span></div>
+        <div class="bar-track"><div class="bar-fill" id="cpuBar" style="width:0%"></div></div>
+      </div>
+    </div>
+
+    <div class="panel-box">
+      <div class="panel-title">◈ Neural Activity</div>
+      <div class="arc-viz">
+        <svg viewBox="0 0 120 120">
+          <defs>
+            <filter id="glow2">
+              <feGaussianBlur stdDeviation="2" result="blur"/>
+              <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+          </defs>
+          <!-- rings -->
+          <circle cx="60" cy="60" r="50" fill="none" stroke="rgba(0,212,255,0.12)" stroke-width="1"/>
+          <circle cx="60" cy="60" r="38" fill="none" stroke="rgba(0,212,255,0.2)" stroke-width="1"/>
+          <circle cx="60" cy="60" r="26" fill="none" stroke="rgba(0,212,255,0.3)" stroke-width="1"/>
+          <!-- animated arc -->
+          <circle cx="60" cy="60" r="50" fill="none" stroke="rgba(0,212,255,0.7)" stroke-width="1.5"
+            stroke-dasharray="60 254" stroke-linecap="round" filter="url(#glow2)">
+            <animateTransform attributeName="transform" type="rotate" from="0 60 60" to="360 60 60" dur="4s" repeatCount="indefinite"/>
+          </circle>
+          <circle cx="60" cy="60" r="38" fill="none" stroke="rgba(255,107,43,0.5)" stroke-width="1"
+            stroke-dasharray="30 209" stroke-linecap="round">
+            <animateTransform attributeName="transform" type="rotate" from="360 60 60" to="0 60 60" dur="3s" repeatCount="indefinite"/>
+          </circle>
+          <!-- center -->
+          <circle cx="60" cy="60" r="8" fill="rgba(0,212,255,0.2)" stroke="rgba(0,212,255,0.8)" stroke-width="1.5" filter="url(#glow2)"/>
+          <circle cx="60" cy="60" r="4" fill="rgba(0,212,255,0.9)" filter="url(#glow2)">
+            <animate attributeName="opacity" values="1;0.3;1" dur="2s" repeatCount="indefinite"/>
+          </circle>
+        </svg>
+      </div>
+      <div style="text-align:center">
+        <div class="waveform" style="justify-content:center" id="waveform">
+          <div class="wave-bar"></div>
+          <div class="wave-bar"></div>
+          <div class="wave-bar"></div>
+          <div class="wave-bar"></div>
+          <div class="wave-bar"></div>
+          <div class="wave-bar"></div>
+          <div class="wave-bar"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-box">
+      <div class="panel-title">⚡ Quick Commands</div>
+      <button class="quick-cmd" onclick="sendQuick('What is the weather like today?')">▸ Weather Status</button>
+      <button class="quick-cmd" onclick="sendQuick('Tell me a fun fact about technology')">▸ Tech Facts</button>
+      <button class="quick-cmd" onclick="sendQuick('Give me a motivational quote')">▸ Motivate Me</button>
+      <button class="quick-cmd" onclick="sendQuick('What are the latest AI developments?')">▸ AI Updates</button>
+      <button class="quick-cmd" onclick="sendQuick('Help me brainstorm ideas for a project')">▸ Brainstorm</button>
+    </div>
+  </div>
+
+  <!-- Chat -->
+  <div class="chat-area">
+    <div class="corner corner-tl"></div>
+    <div class="corner corner-tr"></div>
+    <div class="corner corner-bl"></div>
+    <div class="corner corner-br"></div>
+
+    <div class="chat-header">
+      <div class="arc-reactor"></div>
+      <div class="chat-title-group">
+        <div class="chat-title">JARVIS INTERFACE</div>
+        <div class="chat-subtitle">Just A Rather Very Intelligent System</div>
+      </div>
+      <div class="waveform" id="headerWave" style="opacity:0; transition:opacity 0.3s">
+        <div class="wave-bar active"></div>
+        <div class="wave-bar active"></div>
+        <div class="wave-bar active"></div>
+        <div class="wave-bar active"></div>
+        <div class="wave-bar active"></div>
+      </div>
+    </div>
+
+    <div id="messages"></div>
+
+    <!-- Voice transcript popup -->
+    <div id="voiceTranscript">🎙 LISTENING...</div>
+
+    <div class="input-bar">
+      <div class="input-prefix">⬤ INPUT ›</div>
+      <input type="text" id="userInput" placeholder="Enter query or press 🎙 to speak..." autocomplete="off"/>
+
+      <!-- TTS toggle -->
+      <button class="tts-btn active" id="ttsBtn" title="Toggle JARVIS Voice" onclick="toggleTTS()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+        </svg>
+      </button>
+
+      <!-- Mic button -->
+      <button class="mic-btn" id="micBtn" title="Hold to speak / Click to toggle" onclick="toggleVoice()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+          <line x1="12" y1="19" x2="12" y2="23"></line>
+          <line x1="8" y1="23" x2="16" y2="23"></line>
+        </svg>
+      </button>
+
+      <button class="send-btn" id="sendBtn" onclick="sendMessage()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="22" y1="2" x2="11" y2="13"></line>
+          <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Right Panel -->
+  <div class="side-panel">
+    <div class="panel-box">
+      <div class="panel-title">◈ Capabilities</div>
+      <div class="metric-hex"><div class="metric-icon">🧠</div><div class="metric-body"><div class="metric-name">Reasoning</div><div class="metric-value">ADVANCED</div></div></div>
+      <div class="metric-hex"><div class="metric-icon">💬</div><div class="metric-body"><div class="metric-name">Language</div><div class="metric-value">MULTILANG</div></div></div>
+      <div class="metric-hex"><div class="metric-icon">🔢</div><div class="metric-body"><div class="metric-name">Analysis</div><div class="metric-value">ENABLED</div></div></div>
+      <div class="metric-hex"><div class="metric-icon">✍️</div><div class="metric-body"><div class="metric-name">Writing</div><div class="metric-value">CREATIVE</div></div></div>
+      <div class="metric-hex"><div class="metric-icon">💡</div><div class="metric-body"><div class="metric-name">Ideas</div><div class="metric-value">UNLIMITED</div></div></div>
+    </div>
+
+    <div class="panel-box">
+      <div class="panel-title">⬡ Session Log</div>
+      <div id="sessionLog" style="font-size:0.68rem; color:var(--text-dim); letter-spacing:0.08em; line-height:1.8;">
+        <div>› System boot... OK</div>
+        <div>› Neural link... OK</div>
+        <div>› API ready... OK</div>
+        <div style="color:var(--cyan)">› JARVIS online</div>
+      </div>
+    </div>
+
+    <div class="panel-box">
+      <div class="panel-title">⚡ Tips</div>
+      <div style="font-size:0.72rem; color:var(--text-dim); line-height:1.8; letter-spacing:0.05em;">
+        Ask JARVIS anything — coding, writing, math, science, planning, and more.<br><br>
+        Use the quick commands for instant actions.
+      </div>
+    </div>
+
+    <div class="panel-box">
+      <div class="panel-title">🎙 Voice Module</div>
+      <div class="voice-status on" id="vsRecognition"><div class="vdot"></div><span id="vsRecText">VOICE INPUT READY</span></div>
+      <div class="voice-status on" id="vsTTS"><div class="vdot"></div><span id="vsTTSText">TTS ENABLED</span></div>
+      <div style="font-size:0.68rem; color:var(--text-dim); margin-top:8px; line-height:1.7; letter-spacing:0.05em;">
+        🎙 Click mic to start talking<br>
+        🔊 JARVIS will speak replies<br>
+        ⌨ Or just type as usual
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+// ── State ──
+const conversationHistory = [];
+let msgCount = 0;
+let startTime = Date.now();
+let isThinking = false;
+
+// ── Voice State ──
+let recognition = null;
+let isListening = false;
+let ttsEnabled = true;
+let currentUtterance = null;
+
+// ── Boot on load ──
+window.addEventListener('load', () => {
+  setupRecognition();
+  if (window.speechSynthesis) {
+    window.speechSynthesis.getVoices();
+    window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+  }
+  setTimeout(() => {
+    const msg = `Good day. JARVIS is online and fully operational. I'm ready to assist you with anything — from coding and analysis to creative writing and research. All systems are nominal. How may I assist you today?`;
+    const msgEl = addMessage('bot', msg);
+    logSession('Welcome message sent', 'var(--cyan)');
+    setTimeout(() => speakText(msg, msgEl), 500);
+  }, 600);
+});
+
+// ── Setup Speech Recognition ──
+function setupRecognition() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    logSession('Voice input: not supported', '#ff4466');
+    document.getElementById('micBtn').style.opacity = '0.3';
+    updateVoiceStatus('recognition', 'off', 'NOT SUPPORTED');
+    return;
+  }
+  recognition = new SpeechRecognition();
+  recognition.continuous = false;
+  recognition.interimResults = true;
+  recognition.lang = 'en-US';
+  recognition.onstart = () => {
+    isListening = true;
+    document.getElementById('micBtn').classList.add('listening');
+    document.getElementById('voiceTranscript').classList.add('show');
+    document.getElementById('voiceTranscript').textContent = '🎙 LISTENING...';
+    updateVoiceStatus('recognition', 'rec', 'RECORDING...');
+    logSession('Voice input active', '#ff6688');
+  };
+  recognition.onresult = (e) => {
+    let interim = '', final = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript;
+      if (e.results[i].isFinal) final += t; else interim += t;
+    }
+    const display = final || interim;
+    document.getElementById('voiceTranscript').textContent = '🎙 ' + display.toUpperCase();
+    document.getElementById('userInput').value = display;
+    if (final) { stopListening(); setTimeout(() => sendMessage(), 300); }
+  };
+  recognition.onerror = (e) => {
+    stopListening();
+    const msg = e.error === 'not-allowed' ? 'Mic permission denied' : `Voice error: ${e.error}`;
+    logSession(msg, '#ff4466');
+    document.getElementById('voiceTranscript').textContent = '⚠ ' + msg.toUpperCase();
+    setTimeout(() => document.getElementById('voiceTranscript').classList.remove('show'), 2000);
+  };
+  recognition.onend = () => { if (isListening) stopListening(); };
+}
+function toggleVoice() {
+  if (!recognition) { logSession('Speech not supported', '#ff4466'); return; }
+  if (isListening) stopListening(); else startListening();
+}
+function startListening() {
+  if (window.speechSynthesis) window.speechSynthesis.cancel();
+  try { recognition.start(); } catch(e) {}
+}
+function stopListening() {
+  isListening = false;
+  document.getElementById('micBtn').classList.remove('listening');
+  document.getElementById('voiceTranscript').classList.remove('show');
+  updateVoiceStatus('recognition', 'on', 'VOICE INPUT READY');
+  try { recognition.stop(); } catch(e) {}
+}
+
+// ── TTS ──
+function toggleTTS() {
+  ttsEnabled = !ttsEnabled;
+  const btn = document.getElementById('ttsBtn');
+  if (ttsEnabled) {
+    btn.classList.add('active');
+    updateVoiceStatus('tts', 'on', 'TTS ENABLED');
+    logSession('Voice output enabled', 'var(--cyan)');
+  } else {
+    btn.classList.remove('active');
+    updateVoiceStatus('tts', 'off', 'TTS DISABLED');
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    logSession('Voice output disabled', 'var(--text-dim)');
+  }
+}
+function speakText(text, msgEl) {
+  if (!ttsEnabled || !window.speechSynthesis) return;
+  window.speechSynthesis.cancel();
+  const clean = text.replace(/\*\*(.+?)\*\*/g,'$1').replace(/`(.+?)`/g,'$1').replace(/#+\s/g,'').trim();
+  const utter = new SpeechSynthesisUtterance(clean);
+  const voices = window.speechSynthesis.getVoices();
+  const preferred = voices.find(v =>
+    v.name.includes('Google UK English Male') || v.name.includes('Daniel') ||
+    v.name.includes('Alex') || v.name.toLowerCase().includes('male')
+  ) || voices[0];
+  if (preferred) utter.voice = preferred;
+  utter.rate = 0.95; utter.pitch = 0.85; utter.volume = 0.95;
+  utter.onstart = () => {
+    updateVoiceStatus('tts', 'speak', 'SPEAKING...');
+    if (msgEl) msgEl.classList.add('speaking');
+    document.getElementById('headerWave').style.opacity = '1';
+  };
+  utter.onend = utter.onerror = () => {
+    updateVoiceStatus('tts', ttsEnabled ? 'on' : 'off', ttsEnabled ? 'TTS ENABLED' : 'TTS DISABLED');
+    if (msgEl) msgEl.classList.remove('speaking');
+    if (!isThinking) document.getElementById('headerWave').style.opacity = '0';
+  };
+  window.speechSynthesis.speak(utter);
+  currentUtterance = utter;
+}
+function updateVoiceStatus(which, state, text) {
+  if (which === 'recognition') {
+    document.getElementById('vsRecognition').className = `voice-status ${state}`;
+    document.getElementById('vsRecText').textContent = text;
+  } else {
+    document.getElementById('vsTTS').className = `voice-status ${state}`;
+    document.getElementById('vsTTSText').textContent = text;
+  }
+}
+
+// ── Clock & Uptime ──
+function updateTime() {
+  const now = new Date();
+  document.getElementById('timeDisplay').textContent =
+    now.toLocaleTimeString('en-US',{hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  const elapsed = Math.floor((Date.now() - startTime) / 1000);
+  const h = String(Math.floor(elapsed/3600)).padStart(2,'0');
+  const m = String(Math.floor((elapsed%3600)/60)).padStart(2,'0');
+  const s = String(elapsed%60).padStart(2,'0');
+  document.getElementById('uptime').textContent = `${h}:${m}:${s}`;
+}
+setInterval(updateTime, 1000); updateTime();
+setInterval(() => {
+  if (!isThinking) {
+    const v = 15 + Math.random()*20;
+    document.getElementById('cpuBar').style.width = v+'%';
+    document.getElementById('cpuVal').textContent = Math.round(v)+'%';
+  }
+}, 2000);
+
+// ── Render message ──
+function addMessage(role, text) {
+  const container = document.getElementById('messages');
+  const div = document.createElement('div');
+  div.className = `msg ${role}`;
+  const avatar = document.createElement('div');
+  avatar.className = 'avatar'; avatar.textContent = role === 'bot' ? 'J' : 'YOU';
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble'; bubble.innerHTML = formatText(text);
+  const meta = document.createElement('div');
+  meta.className = 'msg-meta';
+  meta.textContent = new Date().toLocaleTimeString('en-US',{hour12:false,hour:'2-digit',minute:'2-digit'});
+  const inner = document.createElement('div');
+  inner.appendChild(bubble); inner.appendChild(meta);
+  div.appendChild(avatar); div.appendChild(inner);
+  container.appendChild(div); container.scrollTop = container.scrollHeight;
+  return div;
+}
+function formatText(text) {
+  return text
+    .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+    .replace(/`(.+?)`/g,'<code>$1</code>')
+    .replace(/\n/g,'<br>');
+}
+function addTyping() {
+  const container = document.getElementById('messages');
+  const div = document.createElement('div');
+  div.className = 'msg bot'; div.id = 'typing-bubble';
+  const avatar = document.createElement('div');
+  avatar.className = 'avatar'; avatar.textContent = 'J';
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  bubble.innerHTML = '<div class="typing-indicator"><span></span><span></span><span></span></div>';
+  div.appendChild(avatar); div.appendChild(bubble);
+  container.appendChild(div); container.scrollTop = container.scrollHeight;
+}
+function removeTyping() { const t = document.getElementById('typing-bubble'); if(t) t.remove(); }
+function logSession(text, color='var(--text-dim)') {
+  const log = document.getElementById('sessionLog');
+  const entry = document.createElement('div');
+  entry.style.color = color; entry.textContent = `› ${text}`;
+  log.appendChild(entry); log.scrollTop = log.scrollHeight;
+}
+
+// ── Send Message — calls your backend proxy, no API key needed ──
+async function sendMessage() {
+  const input = document.getElementById('userInput');
+  const text = input.value.trim();
+  if (!text || isThinking) return;
+  input.value = '';
+  msgCount++;
+  document.getElementById('msgCount').textContent = msgCount;
+  addMessage('user', text);
+  conversationHistory.push({ role: 'user', content: text });
+  setThinking(true);
+  addTyping();
+  logSession('Processing query...', 'var(--orange)');
+  try {
+    const response = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages: conversationHistory })
+    });
+    if (!response.ok) {
+      const errData = await response.json().catch(() => ({}));
+      throw new Error(errData.error || `Server error ${response.status}`);
+    }
+    const data = await response.json();
+    const reply = data.reply;
+    removeTyping();
+    const msgEl = addMessage('bot', reply);
+    conversationHistory.push({ role: 'assistant', content: reply });
+    logSession('Response delivered', 'var(--cyan)');
+    speakText(reply, msgEl);
+  } catch (err) {
+    removeTyping();
+    const msgEl = addMessage('bot', `System error: ${err.message}`);
+    speakText('I encountered a system error, sir.', msgEl);
+    logSession('Error: ' + err.message, '#ff4466');
+    console.error('JARVIS Error:', err);
+  }
+  setThinking(false);
+}
+function setThinking(val) {
+  isThinking = val;
+  const btn = document.getElementById('sendBtn');
+  const dot = document.getElementById('statusDot');
+  const statusText = document.getElementById('statusText');
+  const headerWave = document.getElementById('headerWave');
+  btn.disabled = val;
+  if (val) {
+    dot.className = 'dot thinking'; statusText.textContent = 'PROCESSING';
+    headerWave.style.opacity = '1';
+    document.getElementById('cpuBar').style.width = '92%';
+    document.getElementById('cpuVal').textContent = '92%';
+  } else {
+    dot.className = 'dot'; statusText.textContent = 'ONLINE';
+    if (!window.speechSynthesis?.speaking) headerWave.style.opacity = '0';
+  }
+}
+function sendQuick(text) { document.getElementById('userInput').value = text; sendMessage(); }
+document.getElementById('userInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') sendMessage();
+});
+document.addEventListener('keydown', e => {
+  if (e.target === document.getElementById('userInput')) return;
+  if (e.key === 'v' || e.key === 'V') toggleVoice();
+  if (e.key === 'Escape') {
+    if (isListening) stopListening();
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+  }
+});
+</script>
+</body>
+</html>
